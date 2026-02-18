@@ -28,9 +28,30 @@ Built with a **Privacy-First** approach, it processes texts locally whenever pos
 
 ## 🏗 System Architecture
 
-The application follows a **Clean Architecture** principle, separated into `Core`, `Features`, and `Data` layers.
+The application follows a **Clean Architecture** principle, separated into `Core`, `Features`, and `Data` layers. This decoupling allows for independent testing and maintenance of the AI logic.
 
-### 🧠 Hybrid AI Pipeline
+### 🔄 The Intelligent Data Flow (AI Pipeline)
+
+Below is a visualization of how the app processes unstructured inputs into structured financial data:
+
+```mermaid
+graph TD
+    User((👤 User)) -->|Voice/Receipt| Input{Input Type}
+    Input -->|Receipt Image| MLKit[ML Kit OCR - On-Device]
+    Input -->|Voice Note| STT[Native STT - On-Device]
+
+    MLKit -->|Raw Text Output| Gemini[[🧠 Gemini 2.5 Flash]]
+    STT -->|Transcribed Text| Gemini
+
+    Gemini -->|Structured JSON| Drift[(🗄 Drift SQLite)]
+    Drift -->|Reactive Stream| UI[📱 Real-time UI Update]
+
+    style Gemini fill:#8E44AD,color:#fff,stroke:#333,stroke-width:2px
+    style Drift fill:#4CAF50,color:#fff
+    style MLKit fill:#3498DB,color:#fff
+```
+
+### 🧠 Hybrid AI Pipeline & Strategy
 
 We engineered a two-step pipeline to balance **Cost**, **Privacy**, and **Accuracy**:
 
@@ -99,25 +120,44 @@ lib/
 
 ### 🎯 Deep Dive: `expenses` Feature
 
-To demonstrate the architectural rigor, here is the breakdown of the core feature where the AI magic happens:
+To demonstrate the architectural rigor, here is a literal breakdown of every file within the core `expenses` module, showcasing the separation of concerns:
 
 ```bash
 lib/features/expenses/
-├── data/                       # Data layer: Implementation of repositories
-│   └── repositories/           # Remote/Local data orchestration
+├── data/                               # Data Layer Implementation
+│   └── repositories/
+│       └── expense_repository_impl.dart # Concrete implementation of the repository
 │
-├── domain/                     # Business Logic Layer (Pure Dart)
-│   ├── models/                 # Feature entities (e.g., ExpenseModel)
-│   ├── repositories/           # Abstract interfaces for the data layer
-│   └── usecases/               # Granular business rules (e.g., AddExpense, GetExpenses)
+├── domain/                             # Business Logic Layer (Pure Dart)
+│   ├── models/
+│   │   └── expense.dart                # ExpenseModel entity
+│   ├── repositories/
+│   │   └── expense_repository.dart     # Abstract contract for data operations
+│   └── usecases/                       # Single-responsibility business rules
+│       ├── add_expense_usecase.dart
+│       ├── watch_expenses_usecase.dart  # Real-time Stream tracking
+│       ├── get_expenses_usecase.dart
+│       ├── update_expense_usecase.dart
+│       ├── delete_expense_usecase.dart
+│       ├── clear_expenses_usecase.dart
+│       └── get_title_suggestions_usecase.dart
 │
-└── presentation/               # UI Layer
-    ├── cubit/                  # Logic: ExpenseCubit, VoiceExpenseCubit
-    ├── pages/                  # Full screens (HomeScreen, AddExpenseScreen)
-    └── widgets/                # Feature-specific components:
-        ├── voice_expense_dialog.dart # AI voice interface
-        ├── expense_tile.dart         # List item UI
-        └── financial_summary_card.dart
+└── presentation/                       # UI & State Management Layer
+    ├── cubit/                          # Reactive state containers
+    │   ├── expense_cubit.dart          # Main CRUD logic
+    │   ├── expense_state.dart
+    │   ├── voice_expense_cubit.dart    # AI Voice processing logic
+    │   └── voice_expense_state.dart
+    ├── pages/                          # Entry point screens
+    │   ├── home_screen.dart            # Main dashboard
+    │   └── add_expense_screen.dart     # Manual & AI entry form
+    └── widgets/                        # Modular UI components
+        ├── voice_expense_dialog.dart   # The AI Voice Interface
+        ├── expense_tile.dart           # Polymorphic list items
+        ├── financial_summary_card.dart # Visual spending overview
+        ├── month_year_picker_dialog.dart
+        ├── summary_pills.dart          # Quick stats filters
+        └── total_block.dart
 ```
 
 ---
@@ -170,5 +210,4 @@ Future<void> _stopListeningAndProcess(String text) async {
   }
 }
 ```
-
 
